@@ -1,15 +1,20 @@
+# Optional: publish the image to Docker Hub on every push to main.
+# Skips cleanly when DOCKERHUB_USERNAME / DOCKERHUB_PASSWORD are not set.
 name: Build and Publish Docker Image to DockerHub
 
 on:
   push:
     branches: ["main"]
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Check DockerHub Credentials
         id: check_creds
@@ -18,7 +23,7 @@ jobs:
             echo "has_creds=true" >> $GITHUB_OUTPUT
           else
             echo "has_creds=false" >> $GITHUB_OUTPUT
-            echo "DockerHub credentials not configured. Skipping push."
+            echo "DockerHub credentials not provided; skipping image push."
           fi
 
       - name: DockerHub Login
@@ -28,11 +33,17 @@ jobs:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_PASSWORD }}
 
-      - name: Build the Docker image
-        run: docker build . --file Dockerfile --tag learn-docker:latest
-
-      - name: Docker Tag and Push
+      - name: Set up Docker Buildx
         if: steps.check_creds.outputs.has_creds == 'true'
-        run: |
-          docker tag learn-docker:latest ${{ secrets.DOCKERHUB_USERNAME }}/learn-docker:latest
-          docker push ${{ secrets.DOCKERHUB_USERNAME }}/learn-docker:latest
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build and Push Docker image
+        if: steps.check_creds.outputs.has_creds == 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile
+          push: true
+          tags: |
+            ${{ secrets.DOCKERHUB_USERNAME }}/${{ github.event.repository.name }}:latest
+            ${{ secrets.DOCKERHUB_USERNAME }}/${{ github.event.repository.name }}:${{ github.sha }}

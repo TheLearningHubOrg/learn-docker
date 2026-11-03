@@ -1,11 +1,26 @@
+# Go build output
+/bin/
+/dist/
+*.exe
+*.test
+*.out
+coverage.*
+
+# Legacy Node.js tooling (kept so old checkouts stay clean)
 node_modules/
-dist/
 coverage/
 *.log
-.DS_Store
-Thumbs.db
-.env
-.env.local
+
+# Editors and OS
+.idea/
 .vscode/*
 !.vscode/settings.json
-!.vscode/tasks.json
+!.vscode/extensions.json
+*.swp
+.DS_Store
+Thumbs.db
+
+# Env files (never commit secrets)
+.env
+.env.*
+!.env.example

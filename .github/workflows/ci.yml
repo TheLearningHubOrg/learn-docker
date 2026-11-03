@@ -1,37 +1,85 @@
-name: CI Test Suite
+name: CI
 
 on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Must match EXPOSE in the Dockerfile and the port the process listens on.
+  APP_PORT: "8080"
+  HEALTH_PATH: "/health"
 
 jobs:
   test:
-    name: Node.js ${{ matrix.node-version }} on ${{ matrix.os }}
-    runs-on: ${{ matrix.os }}
-    strategy:
-      matrix:
-        os: [ubuntu-latest]
-        node-version: [18.x, 20.x, 22.x]
-
+    name: Lint Dockerfile, compose and scripts; test the Go service
+    runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-
-      - name: Use Node.js ${{ matrix.node-version }}
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
         with:
-          node-version: ${{ matrix.node-version }}
-          cache: 'npm'
+          go-version-file: app/go.mod
+          cache-dependency-path: app/go.mod
+      - name: go vet, gofmt, go test -race
+        working-directory: app
+        run: |
+          go vet ./...
+          test -z "$(gofmt -l .)" || (gofmt -l . && exit 1)
+          go test -race -count=1 ./...
+      - name: hadolint the Dockerfile
+        run: docker run --rm -i hadolint/hadolint:latest-alpine hadolint --failure-threshold warning - < Dockerfile
+      - name: Validate compose.yaml
+        run: docker compose config -q
+      - name: ShellCheck the example scripts
+        run: |
+          shopt -s globstar nullglob
+          shellcheck -x --severity=warning examples/**/*.sh
 
-      - name: Install dependencies
-        run: npm ci
+  examples:
+    name: Run the self-asserting Docker examples
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Docker and Compose versions
+        run: docker version && docker compose version
+      - run: bash examples/run-all.sh
 
-      - name: Build TypeScript
-        run: npm run build
-
-      - name: Run Vitest Suite
-        run: npm test
-
-      - name: Run Linter
-        run: npm run lint
+  docker:
+    name: Docker image builds and answers on APP_PORT
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: docker/setup-buildx-action@v3
+      - name: Build image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          push: false
+          tags: guide-app:ci
+          build-args: VERSION=ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Smoke test the container
+        run: |
+          docker run -d --name app -p 8080:${APP_PORT} guide-app:ci
+          for _ in $(seq 1 30); do
+            if curl -fsS "http://localhost:8080${HEALTH_PATH}" > /dev/null; then
+              echo "Container answered on port ${APP_PORT}"
+              docker inspect -f 'health={{.State.Health.Status}} user={{.Config.User}}' app
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs app
+          exit 1

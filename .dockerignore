@@ -1,11 +1,21 @@
-node_modules
-dist
-coverage
+# The build only needs app/. Everything else stays out of the build context,
+# which keeps uploads small and keeps secrets out of COPY instructions.
 .git
 .github
 .vscode
-*.log
-README.md
-CHANGELOG.md
-tests
-scratch
+**/node_modules
+**/.venv
+**/__pycache__
+**/target
+**/dist
+**/build
+**/coverage
+*.md
+examples
+docker
+public
+compose*.yaml
+Dockerfile
+.dockerignore
+.env
+.env.*

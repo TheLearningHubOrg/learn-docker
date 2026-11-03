@@ -1,65 +1,46 @@
-# ==========================================
-# Stage 1: Build & Compilation Stage
-# ==========================================
-FROM node:22-alpine AS builder
+# syntax=docker/dockerfile:1
+# The starter image for learn-docker. Stage 2 of the README walks through it.
+#
+#   docker build -t learn-docker-app .                   # runtime image (last stage)
+#   docker build --target test .                         # run vet + tests in the build
+#   docker build --build-arg VERSION=1.6.0 -t app:1.6.0 .
+#   docker run --rm -p 8080:8080 learn-docker-app
 
-WORKDIR /app
+ARG GO_VERSION=1.26
 
-# Copy dependency manifests
-COPY package*.json tsconfig.json ./
+# ---- build: full Go toolchain, never shipped --------------------------------
+# --platform=$BUILDPLATFORM runs the compiler natively even when you build for
+# another architecture; Go cross-compiles through GOOS/GOARCH instead of QEMU.
+FROM --platform=$BUILDPLATFORM golang:${GO_VERSION}-alpine AS build
+WORKDIR /src
 
-# Install all dependencies (including devDependencies for build)
-RUN npm ci
+# Dependency manifests first: this layer stays cached until go.mod changes.
+COPY app/go.mod ./
+RUN go mod download
 
-# Copy source code and public assets
-COPY src/ ./src/
-COPY public/ ./public/
+COPY app/ ./
+ARG TARGETOS TARGETARCH
+ARG VERSION=dev
+RUN --mount=type=cache,target=/root/.cache/go-build \
+    CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
+    go build -trimpath -ldflags="-s -w -X main.version=${VERSION}" -o /out/server .
 
-# Compile TypeScript
-RUN npm run build
+# ---- test: only built when asked for with --target test ----------------------
+FROM build AS test
+RUN --mount=type=cache,target=/root/.cache/go-build \
+    go vet ./... && go test -count=1 ./...
 
-# Prune devDependencies to keep final image slim
-RUN npm prune --production
-
-# ==========================================
-# Stage 2: Hardened Production Runtime Stage
-# ==========================================
-FROM node:22-alpine AS runner
-
-# Security: Define build metadata & OCI annotations
-LABEL org.opencontainers.image.title="learn-docker" \
-      org.opencontainers.image.description="Interactive Docker Internals & Architecture Platform" \
-      org.opencontainers.image.authors="Manthan Ankolekar" \
+# ---- runtime: no shell, no package manager, uid 65532 -----------------------
+FROM gcr.io/distroless/static-debian13:nonroot AS runtime
+LABEL org.opencontainers.image.title="learn-docker-app" \
+      org.opencontainers.image.source="https://github.com/TheLearningHubOrg/learn-docker" \
       org.opencontainers.image.licenses="MIT"
-
-# Security: Create non-root system user and group
-RUN addgroup -S -g 1001 appgroup && \
-    adduser -S -u 1001 -G appgroup appuser
-
-WORKDIR /app
-
-# Set production environment
-ENV NODE_ENV=production \
-    PORT=3000
-
-# Copy runtime artifacts from builder stage
-COPY --from=builder --chown=appuser:appgroup /app/package*.json ./
-COPY --from=builder --chown=appuser:appgroup /app/node_modules ./node_modules
-COPY --from=builder --chown=appuser:appgroup /app/dist ./dist
-COPY --from=builder --chown=appuser:appgroup /app/public ./public
-
-# Drop privileges to non-root user (CIS Docker Benchmark 4.1)
-USER appuser
-
-# Expose HTTP port
-EXPOSE 3000
-
-# Configure Healthcheck
-HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
-  CMD wget --no-verbose --tries=1 --spider http://localhost:3000/health || exit 1
-
-# Graceful termination handling
-STOPSIGNAL SIGTERM
-
-# Execute server
-CMD ["node", "dist/server.js"]
+COPY --from=build /out/server /server
+ENV PORT=8080
+EXPOSE 8080
+# Numeric UID:GID so Kubernetes runAsNonRoot can verify it without /etc/passwd.
+USER 65532:65532
+# Exec form, no shell: the binary probes itself because there is no curl here.
+HEALTHCHECK --interval=10s --timeout=3s --start-period=5s --retries=3 \
+    CMD ["/server", "-healthcheck"]
+ENTRYPOINT ["/server"]

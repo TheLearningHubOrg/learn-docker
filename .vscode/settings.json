@@ -1,10 +1,10 @@
 {
   "editor.formatOnSave": true,
   "editor.tabSize": 2,
-  "typescript.tsdk": "node_modules/typescript/lib",
+  "[go]": { "editor.insertSpaces": false },
+  "files.eol": "\n",
   "files.exclude": {
     "**/.git": true,
-    "**/.DS_Store": true,
-    "**/node_modules": false
+    "**/.DS_Store": true
   }
 }

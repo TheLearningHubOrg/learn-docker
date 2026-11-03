@@ -1,7 +1,7 @@
 title: "Learn Docker"
-description: "Authoritative enterprise curriculum, container internals simulator, Dockerfile AST linter, OverlayFS & Linux isolation lab, and interactive web sandbox."
+description: "Docker from first container to staff level: images, Dockerfiles, BuildKit, networking, volumes, Compose, security, CI/CD and container internals, with a tested starter project."
 theme: jekyll-theme-cayman
 show_downloads: true
 github:
   is_project_page: true
-  repository_url: https://github.com/manthanank/learn-docker
+  repository_url: https://github.com/TheLearningHubOrg/learn-docker

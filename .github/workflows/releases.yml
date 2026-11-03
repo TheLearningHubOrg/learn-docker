@@ -1,9 +1,11 @@
 name: Releases
-
 on:
   push:
     branches:
       - main
+
+permissions:
+  contents: write
 
 jobs:
   changelog:
@@ -11,26 +13,30 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
+
+      - name: Check Personal Access Token
+        id: check_token
+        run: |
+          if [ -n "${{ secrets.PA_TOKEN }}" ]; then
+            echo "has_token=true" >> $GITHUB_OUTPUT
+          else
+            echo "has_token=false" >> $GITHUB_OUTPUT
+            echo "PA_TOKEN secret not configured; skipping automated release creation."
+          fi
 
       - name: Conventional Changelog Action
+        if: steps.check_token.outputs.has_token == 'true'
         id: changelog
-        if: env.HAS_TOKEN == 'true'
         uses: TriPSs/conventional-changelog-action@v5
-        env:
-          HAS_TOKEN: ${{ secrets.PA_TOKEN != '' }}
         with:
           github-token: ${{ secrets.PA_TOKEN }}
           version-file: './releases.json'
 
       - name: Create Release
-        uses: actions/create-release@v1
-        if: env.HAS_TOKEN == 'true' && steps.changelog.outputs.skipped == 'false'
-        env:
-          HAS_TOKEN: ${{ secrets.PA_TOKEN != '' }}
-          GITHUB_TOKEN: ${{ secrets.PA_TOKEN }}
+        if: steps.check_token.outputs.has_token == 'true' && steps.changelog.outputs.skipped == 'false'
+        uses: softprops/action-gh-release@v2
         with:
+          token: ${{ secrets.PA_TOKEN }}
           tag_name: ${{ steps.changelog.outputs.tag }}
-          release_name: ${{ steps.changelog.outputs.tag }}
+          name: ${{ steps.changelog.outputs.tag }}
           body: ${{ steps.changelog.outputs.clean_changelog }}
