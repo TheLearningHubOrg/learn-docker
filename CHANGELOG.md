@@ -1,9 +1,9 @@
-# [1.6.0](https://github.com/TheLearningHubOrg/learn-docker/compare/v1.5.0...v1.6.0) (2026-11-03)
+# [1.7.0](https://github.com/TheLearningHubOrg/learn-docker/compare/v1.5.0...v1.7.0) (2026-11-03)
 
 
 ### Features
 
-* restructure the guide to the 7-stage standard, deepen stages 1-3, and replace the TypeScript simulator with a Go starter service packaged by a multi-stage Dockerfile, a three-service Compose stack and self-asserting Bash examples that drive real Docker, plus CI, Docker smoke test and release automation
+* restructure to the 7-stage standard, deepen stages 1-3, add starter project, CI, Docker and releases ([6f02334](https://github.com/TheLearningHubOrg/learn-docker/commit/6f0233421c9cea139b96d961787af9ba09a93e3a))
 * standardize Docker masterclass to unified 7-stage curriculum format ([da37f4d](https://github.com/TheLearningHubOrg/learn-docker/commit/da37f4dd84b7df766644e38d7cb087c61f176f12))
 
 
@@ -41,15 +41,6 @@
 ### Features
 
 * updated ([675effb](https://github.com/TheLearningHubOrg/learn-docker/commit/675effb606193c8507882c8622372862ec30b64a))
-
-
-
-## [1.2.1](https://github.com/TheLearningHubOrg/learn-docker/compare/v1.2.0...v1.2.1) (2023-04-15)
-
-
-### Bug Fixes
-
-* deleted publish yml file ([08be23c](https://github.com/TheLearningHubOrg/learn-docker/commit/08be23c28df4b3d0f094d0b92b76cddf78c6a2c9))
 
 
 
