@@ -10,10 +10,10 @@ tag="learn-docker-app:$RUN_ID"
 cleanup() { docker image rm "$tag" "$tag-v2" > /dev/null 2>&1 || true; }
 trap cleanup EXIT
 
-docker build -q --build-arg VERSION=cache-test -t "$tag" . > /dev/null
+docker build -q --provenance=false --build-arg VERSION=cache-test -t "$tag" . > /dev/null
 first=$(docker image inspect -f '{{.Id}}' "$tag")
 
-log=$(docker build --progress=plain --build-arg VERSION=cache-test -t "$tag" . 2>&1)
+log=$(docker build --progress=plain --provenance=false --build-arg VERSION=cache-test -t "$tag" . 2>&1)
 second=$(docker image inspect -f '{{.Id}}' "$tag")
 assert_eq "$first" "$second" "same inputs give the same image ID"
 assert_match 'CACHED' "$log" "the rebuild reuses cached steps"
@@ -23,7 +23,7 @@ ctx=$(grep -oE 'transferring context: [0-9.]+[kMG]?B' <<< "$log" | tail -n1)
 assert_match 'transferring context: [0-9.]+k?B$' "$ctx" "build context stays in bytes or kB ($ctx)"
 
 # A new VERSION changes only the go build step; go mod download stays cached.
-log2=$(docker build --progress=plain --build-arg VERSION=cache-test-2 -t "$tag-v2" . 2>&1)
+log2=$(docker build --progress=plain --provenance=false --build-arg VERSION=cache-test-2 -t "$tag-v2" . 2>&1)
 third=$(docker image inspect -f '{{.Id}}' "$tag-v2")
 if [[ "$third" != "$first" ]]; then changed=yes; else changed=no; fi
 assert_eq "yes" "$changed" "a different build arg produces a different image"
